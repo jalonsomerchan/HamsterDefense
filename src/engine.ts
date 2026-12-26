@@ -1,3 +1,4 @@
+import { available, award } from "./progression";
 import { skills } from "./abilities";
 import { cells, dist, hex, buildable, type P, type Board } from "./maps";
 import { heroes, bugs, rules } from "./catalog";
@@ -49,10 +50,15 @@ export const perk = (t: Tower, p: string) =>
   heroes[t.id].perks.slice(0, t.level).includes(p);
 export const range = (b: Board, t: Tower) =>
   heroes[t.id].range + (b.tiles[t.k] === 6 ? rules.hill : 0);
-export function game(board: Board, difficulty = 1, mode = 0) {
+export function game(board: Board, difficulty = 1, mode = 0, experience = 0) {
   const food = rules.food[difficulty];
   return {
     board,
+    experience,
+    milestone: false,
+    stars: 0,
+    countedRounds: 0,
+    countedKills: 0,
     difficulty,
     mode,
     food,
@@ -68,7 +74,7 @@ export function game(board: Board, difficulty = 1, mode = 0) {
     uid: 0,
     running: false,
     end: "",
-    auto: false,
+    auto: mode === 1,
     speed: 1,
     kills: 0,
     time: 0,
@@ -78,6 +84,7 @@ export type Game = ReturnType<typeof game>;
 export function allowed(g: Game, id: number, k: number) {
   return (
     !!heroes[id] &&
+    available(g.experience, id) &&
     buildable(g.board, k) &&
     !g.towers.some((t) => t.k === k) &&
     g.towers.filter((t) => t.id === id).length < heroes[id].limit &&
@@ -343,7 +350,7 @@ function impact(g: Game, index: Index, m: Missile, e: Enemy) {
   }
 }
 export function step(g: Game) {
-  if (!g.running || g.end) return;
+  if (!g.running || g.end || g.milestone) return;
   g.time += dt;
   g.timer -= dt;
   if (g.spawned < g.queue.length && g.timer <= 0) {
@@ -389,16 +396,24 @@ export function step(g: Game) {
     g.shots.length = 0;
     g.fx.length = 0;
     g.seeds += rules.bonus;
-    if (g.round === g.board.waves && g.mode !== 2) g.end = "¡Victoria!";
-    else {
-      g.round++;
-      g.queue = wave(g.board, g.round);
-      g.spawned = g.timer = 0;
-      g.running = g.auto;
+    g.experience++;
+    if (g.round === g.board.waves && g.mode === 0) {
+      g.stars = award(g);
+      g.milestone = true;
     }
+    g.round++;
+    g.queue = wave(g.board, g.round);
+    g.spawned = g.timer = 0;
+    g.running = g.auto && !g.milestone;
   }
   if (g.end) g.running = false;
 }
 export function relocate(g: Game, t: Tower, k: number) {
   if (g.towers.includes(t) && movable(g, t, k)) t.k = k;
+}
+
+export function keepPlaying(g: Game) {
+  if (!g.milestone) return;
+  g.milestone = false;
+  g.running = true;
 }

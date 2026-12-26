@@ -11,7 +11,7 @@ export const rules = {
   bonus: 95,
 };
 export const difficulties = ["Fácil", "Normal", "Difícil", "Experto"],
-  modes = ["Campaña", "Partida libre", "Supervivencia"];
+  modes = ["Campaña", "Estilo libre", "Supervivencia"];
 function hero(
   name: string,
   cost: number,

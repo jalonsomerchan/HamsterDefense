@@ -1,7 +1,15 @@
+import {
+  record,
+  unlocked,
+  completed,
+  thresholds,
+  type Stats,
+} from "./progression";
 import { expect, test } from "vitest";
 import { maps, cells, validate, buildable, dist } from "./maps";
 import {
   game,
+  keepPlaying,
   step,
   spawn,
   place,
@@ -25,6 +33,7 @@ test("conectividad y geometrías distintas", () => {
 });
 test("costes, ocupación, rey único, evolución y venta", () => {
   const g = game(maps[0]);
+  g.experience = 125;
   g.seeds = 4000;
   const [a, b] = cells.filter((c) => buildable(g.board, c.id));
   const t = place(g, 13, a.id)!;
@@ -42,6 +51,7 @@ test("vuelo, túneles y producción", () => {
   expect(compatible(5, 6)).toBe(true);
   const g = game(maps[0]),
     [a, b] = cells.filter((c) => g.board.tiles[c.id] === 7);
+  g.experience = 125;
   const t = place(g, 10, a.id)!;
   expect(movable(g, t, b.id)).toBe(true);
   step(g);
@@ -70,6 +80,7 @@ test("jefes, oleadas y habilidades", () => {
   for (const [id, h] of heroes.entries()) {
     const g = game(maps[0]);
     g.running = true;
+    g.experience = 125;
     const t = place(g, id, 45)!;
     expect(t).toBeDefined();
     g.timer = 1;
@@ -87,7 +98,12 @@ test("derrota y supervivencia", () => {
 test.each(maps)(
   "campaña normal $name",
   (m) => {
-    const g = game(m);
+    const g = game(
+      m,
+      1,
+      0,
+      maps.slice(0, m.id - 1).reduce((n, b) => n + b.waves, 0),
+    );
     const scores = cells
       .filter((c) => buildable(m, c.id))
       .map((c) => ({
@@ -97,12 +113,20 @@ test.each(maps)(
           m.paths.flat().filter((k) => dist(c, cells[k]) <= 3).length,
       }))
       .sort((a, b) => b.score - a.score);
-    for (let tick = 0; tick < 60000 && !g.end; tick++) {
+    for (let tick = 0; tick < 60000 && !g.end && !g.milestone; tick++) {
       if (!g.running) {
         for (const a of scores) {
           const t =
             g.towers.find((t) => t.k === a.k) ??
-            place(g, g.towers.length ? (g.towers.length % 2 ? 0 : 4) : 13, a.k);
+            place(
+              g,
+              g.towers.length === 0 && g.experience >= thresholds[13]
+                ? 13
+                : g.experience >= 6 && g.towers.length % 2 === 0
+                  ? 4
+                  : 0,
+              a.k,
+            );
           if (!t) break;
           while (
             t.level < 3 &&
@@ -114,7 +138,8 @@ test.each(maps)(
       }
       step(g);
     }
-    expect(g.end).toBe("¡Victoria!");
+    expect(g.milestone).toBe(true);
+    expect(g.end).toBe("");
   },
   20000,
 );
@@ -144,6 +169,7 @@ test("última oleada del modo infinito", () => {
 });
 test("estabilidad con 500 enemigos y 40 defensores", () => {
   const g = game(maps[0]);
+  g.experience = 125;
   g.seeds = 50000;
   g.running = true;
   for (let i = 0; i < 500; i++) spawn(g, i % 10, 0, i % 9);
@@ -151,4 +177,87 @@ test("estabilidad con 500 enemigos y 40 defensores", () => {
     place(g, a.id % 12, a.id);
   for (let i = 0; i < 90; i++) step(g);
   expect(g.enemies.every((e) => Number.isFinite(e.x + e.y + e.hp))).toBe(true);
+});
+test("el objetivo persiste, detiene el automático y conserva el progreso al perder", () => {
+  const g = game(maps[0]),
+    stats: Stats = {};
+  const t = place(g, 0, 45);
+  g.round = 10;
+  g.auto = g.running = true;
+  g.queue = [];
+  expect(unlocked(stats, maps[1])).toBe(false);
+  step(g);
+  record(g, stats);
+  record(g, stats);
+  expect(unlocked(stats, maps[1])).toBe(true);
+  expect(unlocked(stats, maps[2])).toBe(false);
+  expect(completed(stats)).toBe(10);
+  const h = restore(serialize(g));
+  expect(h.running).toBe(false);
+  expect(h.milestone).toBe(true);
+  keepPlaying(h);
+  expect(h.round).toBe(11);
+  expect(h.towers[0]).toEqual(t);
+  expect(h.running).toBe(true);
+  h.food = 0;
+  step(h);
+  record(h, stats);
+  expect(stats[1].stars).toBe(3);
+  expect(completed(stats)).toBe(10);
+});
+test("libre pasa el objetivo automáticamente y desbloquea defensores sin abrir mapas", () => {
+  const g = game(maps[0], 1, 1),
+    stats: Stats = {};
+  expect(place(g, 2, 45)).toBeUndefined();
+  g.running = true;
+  for (let i = 1; i <= 12; i++) {
+    g.queue = [];
+    step(g);
+    record(g, stats);
+    expect(g.running).toBe(true);
+    expect(g.milestone).toBe(false);
+    if (i === 2) expect(place(g, 2, 45)).toBeDefined();
+  }
+  expect(unlocked(stats, maps[1])).toBe(false);
+  expect(completed(stats)).toBe(12);
+  expect(thresholds).toHaveLength(heroes.length);
+});
+
+test("migración de guardado v1, récords previos y defensores colocados", () => {
+  const old = game(maps[0], 1, 0, 120);
+  place(old, 13, 45);
+  const raw = JSON.parse(serialize(old));
+  raw.version = 1;
+  for (const field of [
+    "experience",
+    "milestone",
+    "stars",
+    "countedKills",
+    "countedRounds",
+  ])
+    delete raw.data[field];
+  raw.data.round = 4;
+  const g = restore(JSON.stringify(raw));
+  const stats: Stats = { 1: { stars: 2, record: 10, kills: 100 } };
+  expect(g.towers[0].id).toBe(13);
+  expect(unlocked(stats, maps[1])).toBe(true);
+  record(g, stats);
+  expect(completed(stats)).toBe(13);
+  expect(restore(serialize(g)).countedRounds).toBe(3);
+});
+test("último mapa y oleadas posteriores no repiten la recompensa de campaña", () => {
+  const g = game(maps.at(-1)!);
+  g.round = g.board.waves;
+  g.queue = [];
+  g.running = true;
+  g.food = 1;
+  step(g);
+  expect(g.milestone).toBe(true);
+  expect(g.stars).toBe(1);
+  keepPlaying(g);
+  g.queue = [];
+  step(g);
+  expect(g.milestone).toBe(false);
+  expect(g.round).toBe(g.board.waves + 2);
+  expect(g.stars).toBe(1);
 });

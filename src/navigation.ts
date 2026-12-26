@@ -1,3 +1,4 @@
+import { completed, unlocked } from "./progression";
 import type { Selection } from "./render";
 import { save, readSave, type Stats } from "./save";
 import { game } from "./engine";
@@ -12,17 +13,21 @@ function readStats(): Stats {
 }
 function initial() {
   const preview = import.meta.env.DEV && location.search === "?preview";
+  const stats = readStats();
   const saved = readSave(localStorage.hamster);
   const g = preview
     ? game(JSON.parse(sessionStorage.preview))
     : (saved ?? game(maps[0]));
+  g.experience = preview
+    ? Number.MAX_SAFE_INTEGER
+    : Math.max(g.experience, completed(stats) + g.round - 1 - g.countedRounds);
   return {
     g,
     home: !preview,
     resumable: !!saved,
     sel: empty(),
     menu: preview ? "" : "home",
-    stats: readStats(),
+    stats,
     done: false,
   };
 }
@@ -64,9 +69,11 @@ export function choose(k: number) {
   sync();
 }
 export function start(board: Board, d: number, m: number) {
+  if (!unlocked(s.stats, board) && board.id !== s.g.board.id) return;
+  if (!s.home) save(s.g, s.stats);
   s.home = false;
   s.resumable = true;
-  s.g = game(board, d, m);
+  s.g = game(board, d, m, completed(s.stats));
   s.done = false;
   reset();
   open();
@@ -83,5 +90,5 @@ export function home() {
 export function resume() {
   if (!s.resumable) return;
   s.home = false;
-  open();
+  open(s.g.milestone ? "goal" : "");
 }

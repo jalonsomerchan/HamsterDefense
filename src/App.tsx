@@ -1,3 +1,5 @@
+import { available, thresholds, unlocked } from "./progression";
+import { keepPlaying } from "./engine";
 import { extraArt, heroFrame } from "./art";
 import type { Game } from "./engine";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -101,6 +103,7 @@ function Mini({ b }: { b: Board }) {
   );
 }
 export default function App() {
+  const [reward, setReward] = useState(-1);
   const [loading, setLoading] = useState(true),
     [failed, setFailed] = useState(false);
   const [, refresh] = useState(0),
@@ -116,26 +119,34 @@ export default function App() {
     const unsubscribe = subscribe(() => refresh((n) => n + 1));
     let alive = true,
       stamp = "",
-      lastKills = 0;
+      lastKills = 0,
+      observed = s.g,
+      previous = s.g.experience;
     function update() {
       const g = s.g;
+      if (observed !== g) {
+        observed = g;
+        previous = g.experience;
+        lastKills = 0;
+        setReward(-1);
+      }
+      if (!s.home && g.experience !== previous) {
+        previous = g.experience;
+        const id = thresholds.indexOf(g.experience);
+        if (id >= 0 && !g.milestone) {
+          setReward(id);
+          tone(820);
+        }
+        save(g, stats);
+      }
+      if (!s.home && g.milestone && s.menu !== "goal") {
+        save(g, stats);
+        s.menu = "goal";
+        confetti({ particleCount: 100, spread: 110 });
+        sync();
+      }
       if (g.end && !s.done) {
         s.done = true;
-        const id = g.board.id,
-          prev = stats[id],
-          stars = g.food
-            ? g.food === rules.food[g.difficulty]
-              ? 3
-              : g.food >= rules.food[g.difficulty] / 2
-                ? 2
-                : 1
-            : 0;
-        stats[id] = {
-          stars: Math.max(prev?.stars || 0, stars),
-          record: Math.max(prev?.record || 0, g.round),
-          kills: (prev?.kills || 0) + g.kills,
-        };
-        if (g.food) confetti({ particleCount: 100, spread: 110 });
         save(g, stats);
         s.menu = "end";
       }
@@ -191,14 +202,17 @@ export default function App() {
       window.removeEventListener("pagehide", persist);
     };
   }, [stats]);
+  useEffect(() => {
+    if (reward < 0) return;
+    const timeout = setTimeout(() => setReward(-1), 4000);
+    return () => clearTimeout(timeout);
+  }, [reward]);
   const t = g.towers.find(
       (t) => t.k === (sel.moving >= 0 ? sel.moving : sel.k),
     ),
     h = heroes[t?.id ?? sel.hero],
     k = sel.k,
     canMove = t && cells.some((c) => movable(g, t, c.id));
-  const unlocked = (a: Board) =>
-    a.id === 1 || stats[a.id]?.stars || stats[a.id - 1]?.stars;
   function atlas() {
     setMap(b);
     setMode(g.mode);
@@ -206,7 +220,7 @@ export default function App() {
     open("maps");
   }
   const group = g.running ? wave(b, g.round + 1) : g.queue;
-  const total = g.mode === 2 ? "∞" : b.waves;
+  const total = g.mode !== 0 || g.stars ? "∞" : b.waves;
   const active = !!g.running;
   return (
     <main className={"f" + b.family} onClick={() => tone(320)}>
@@ -393,6 +407,14 @@ export default function App() {
                 {heroes.map((a, i) => (
                   <button
                     key={a.name}
+                    disabled={!available(g.experience, i)}
+                    title={
+                      !available(g.experience, i)
+                        ? "Supera " +
+                          (thresholds[i] - g.experience) +
+                          " oleadas más"
+                        : a.description
+                    }
                     className={"card " + (sel.hero === i ? "chosen" : "")}
                     style={
                       {
@@ -415,7 +437,14 @@ export default function App() {
                   >
                     <Art i={heroFrame(i)} size={70} />
                     <b>{a.name}</b>
-                    <Seed n={a.cost} />
+                    {available(g.experience, i) ? (
+                      <Seed n={a.cost} />
+                    ) : (
+                      <span className="need">
+                        <Lock size={14} />
+                        {thresholds[i] - g.experience} ol.
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -496,7 +525,7 @@ export default function App() {
                 <button
                   className={s.resumable ? "" : "green"}
                   onClick={() => {
-                    setMap(maps[0]);
+                    setMap(maps.find((a) => !stats[a.id]?.stars) ?? maps[0]);
                     setDiff(1);
                     setMode(0);
                     open("new");
@@ -517,10 +546,18 @@ export default function App() {
           </div>
         </section>
       )}
+      {reward >= 0 && !menu && (
+        <div className="panel reward" role="status">
+          <Art i={heroFrame(reward)} size={55} />
+          <span>
+            ¡Nuevo defensor!<small>{heroes[reward].name}</small>
+          </span>
+        </div>
+      )}
       {menu && menu !== "home" && (
         <div className="veil">
           <section className={"dialog panel " + menu}>
-            {menu !== "end" && (
+            {menu !== "goal" && menu !== "end" && (
               <button
                 className="close"
                 aria-label="Cerrar"
@@ -529,7 +566,47 @@ export default function App() {
                 <X />
               </button>
             )}
-            {menu === "replace" ? (
+            {menu === "goal" ? (
+              <>
+                <Art i={47} size={90} />
+                <h2>¡Objetivo cumplido!</h2>
+                <div>
+                  {Array.from({ length: g.stars }, (_, i) => (
+                    <Star key={i} fill="gold" />
+                  ))}
+                </div>
+                <p>
+                  {b.name} · {b.waves} oleadas superadas
+                </p>
+                {maps[b.id] ? (
+                  <b>Mapa disponible · {maps[b.id].name}</b>
+                ) : (
+                  <b>¡Campaña completada!</b>
+                )}
+                {thresholds.includes(g.experience) && (
+                  <span>
+                    Nuevo defensor ·{" "}
+                    {heroes[thresholds.indexOf(g.experience)].name}
+                  </span>
+                )}
+                <button
+                  className="green"
+                  onClick={() => {
+                    keepPlaying(g);
+                    save(g, stats);
+                    open();
+                  }}
+                >
+                  Seguir sin fin · Oleada {g.round}
+                </button>
+                {maps[b.id] && (
+                  <button onClick={() => start(maps[b.id], g.difficulty, 0)}>
+                    Siguiente mapa
+                  </button>
+                )}
+                <button onClick={home}>Guardar y volver al inicio</button>
+              </>
+            ) : menu === "replace" ? (
               <>
                 <h2>¿Sustituir la partida?</h2>
                 <p>
@@ -572,7 +649,7 @@ export default function App() {
                     {maps.map((a) => (
                       <button
                         key={a.id}
-                        disabled={mode === 1 && !unlocked(a)}
+                        disabled={!unlocked(stats, a)}
                         className={map === a ? "selected" : ""}
                         onClick={() => {
                           setMap(a);
@@ -587,7 +664,12 @@ export default function App() {
                             {stats[a.id].stars}
                           </span>
                         )}
-                        {mode === 1 && !unlocked(a) && <Lock size={16} />}
+                        {!unlocked(stats, a) && (
+                          <span className="need">
+                            <Lock size={14} />
+                            Supera el {a.id - 1}
+                          </span>
+                        )}
                       </button>
                     ))}
                   </div>
@@ -596,7 +678,14 @@ export default function App() {
                   {map.name} · {families[map.family]}
                 </b>
                 <small>
-                  {map.desc} · Récord {stats[map.id]?.record || 0} · Repelidos{" "}
+                  {map.desc}
+                  <br />
+                  {mode === 0
+                    ? "Objetivo: " + map.waves + " oleadas"
+                    : mode === 1
+                      ? "Oleadas infinitas automáticas"
+                      : "Oleadas infinitas manuales"}{" "}
+                  · Récord {stats[map.id]?.record || 0} · Repelidos{" "}
                   {stats[map.id]?.kills || 0} · Recomendada{" "}
                   {difficulties[map.recommended]}
                 </small>
@@ -613,7 +702,7 @@ export default function App() {
                 </nav>
                 <button
                   className="green"
-                  disabled={mode === 1 && !unlocked(map)}
+                  disabled={!unlocked(stats, map)}
                   onClick={() =>
                     s.resumable && !g.end
                       ? open("replace")
@@ -638,32 +727,22 @@ export default function App() {
               </>
             ) : menu === "end" ? (
               <>
-                <Art i={g.food ? 47 : 0} size={115} />
+                <Art i={0} size={115} />
                 <h2>{g.end}</h2>
                 <p>
                   {b.name} · Oleada {g.round} · {g.kills} repelidos
                 </p>
-                {!!g.food && (
-                  <div>
-                    {Array.from(
-                      {
-                        length:
-                          g.food === rules.food[g.difficulty]
-                            ? 3
-                            : g.food >= rules.food[g.difficulty] / 2
-                              ? 2
-                              : 1,
-                      },
-                      (_, i) => (
-                        <Star key={i} fill="gold" />
-                      ),
-                    )}
-                  </div>
+                <b>
+                  {g.round - 1} oleadas superadas · Récord{" "}
+                  {stats[b.id]?.record ?? 0}
+                </b>
+                {g.stars > 0 && (
+                  <p>Objetivo conseguido · {g.stars} de 3 estrellas</p>
                 )}
-                {g.food > 0 && maps[b.id] && (
+                {g.stars > 0 && maps[b.id] && (
                   <button
                     className="green"
-                    onClick={() => start(maps[b.id], g.difficulty, g.mode)}
+                    onClick={() => start(maps[b.id], g.difficulty, 0)}
                   >
                     Siguiente mapa
                   </button>
@@ -702,8 +781,11 @@ export default function App() {
                   ataques aéreos.
                 </div>
                 <p>
-                  Conserva toda la comida para ganar tres estrellas. Completar
-                  un mapa desbloquea el siguiente en partida libre.
+                  Conserva toda la comida para ganar tres estrellas. En campaña,
+                  supera el objetivo para abrir el siguiente mapa o seguir sin
+                  fin. En Estilo libre las oleadas se encadenan. Cada oleada
+                  superada en cualquier modo cuenta para desbloquear defensores.
+                  Los candados indican cuántas faltan.
                 </p>
                 <button onClick={() => open(s.home ? "home" : "settings")}>
                   Volver
@@ -711,20 +793,14 @@ export default function App() {
               </>
             ) : menu === "waves" ? (
               <>
-                <h2>
-                  Oleada{" "}
-                  {g.round +
-                    (active && (g.mode === 2 || g.round < b.waves) ? 1 : 0)}
-                </h2>
-                {active && g.round === b.waves && g.mode !== 2
-                  ? "Última oleada en curso"
-                  : Array.from(new Set(group)).map((id) => (
-                      <div className="enemy" key={id}>
-                        <Art i={bugs[id].sprite} size={40} />
-                        {bugs[id].name} {bugs[id].air ? " · Aire" : ""} ×{" "}
-                        {group.filter((a) => a === id).length}
-                      </div>
-                    ))}
+                <h2>Oleada {g.round + (active ? 1 : 0)}</h2>
+                {Array.from(new Set(group)).map((id) => (
+                  <div className="enemy" key={id}>
+                    <Art i={bugs[id].sprite} size={40} />
+                    {bugs[id].name} {bugs[id].air ? " · Aire" : ""} ×{" "}
+                    {group.filter((a) => a === id).length}
+                  </div>
+                ))}
                 <button
                   onClick={() => {
                     g.auto = !g.auto;
@@ -738,8 +814,13 @@ export default function App() {
               <>
                 <h2>{menu === "pause" ? "En pausa" : "Ajustes"}</h2>
                 <b>
-                  {b.name} · {difficulties[g.difficulty]}
+                  {b.name} · {modes[g.mode]} · {difficulties[g.difficulty]}
                 </b>
+                <small>
+                  {g.experience} oleadas acumuladas ·{" "}
+                  {heroes.filter((a) => available(g.experience, a.id)).length}/
+                  {heroes.length} defensores
+                </small>
                 <button
                   onClick={() => {
                     localStorage.muted = localStorage.muted === "1" ? "0" : "1";
