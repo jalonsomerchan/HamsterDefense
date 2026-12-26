@@ -1,6 +1,6 @@
 import { extraArt, heroFrame } from "./art";
 import type { Game } from "./engine";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
   Map,
   Settings,
@@ -37,6 +37,7 @@ import {
 } from "./engine";
 import { mount } from "./render";
 import { save } from "./save";
+import { hasPwaUpdate, subscribePwaUpdate } from "./pwa";
 import { tone } from "./audio";
 import { wave } from "./waves";
 import {
@@ -191,6 +192,16 @@ export default function App() {
       window.removeEventListener("pagehide", persist);
     };
   }, [stats]);
+  const pwaUpdate = useSyncExternalStore(subscribePwaUpdate, hasPwaUpdate);
+  const reloading = useRef(false);
+  // Only reload on the home screen. Do not lose an active wave or
+  // overwrite a nonexistent save with the initial board.
+  useEffect(() => {
+    if (!pwaUpdate || reloading.current || !s.home || menu !== "home") return;
+    if ((s.resumable || s.g.end) && !save(s.g, s.stats)) return;
+    reloading.current = true;
+    location.reload();
+  }, [pwaUpdate, menu]);
   const t = g.towers.find(
       (t) => t.k === (sel.moving >= 0 ? sel.moving : sel.k),
     ),
@@ -640,6 +651,7 @@ export default function App() {
               <>
                 <Art i={g.food ? 47 : 0} size={115} />
                 <h2>{g.end}</h2>
+                {pwaUpdate && <p role="status">Actualización lista · se aplicará al volver al inicio</p>}
                 <p>
                   {b.name} · Oleada {g.round} · {g.kills} repelidos
                 </p>
@@ -737,6 +749,7 @@ export default function App() {
             ) : (
               <>
                 <h2>{menu === "pause" ? "En pausa" : "Ajustes"}</h2>
+                {pwaUpdate && <p role="status">Actualización lista · se aplicará al volver al inicio</p>}
                 <b>
                   {b.name} · {difficulties[g.difficulty]}
                 </b>

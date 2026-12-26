@@ -27,11 +27,13 @@ export type Stats = Record<
   { stars: number; record: number; kills: number }
 >;
 export function save(g: Game, stats: Stats) {
-  if (import.meta.env.DEV && location.search === "?preview") return;
+  if (import.meta.env.DEV && location.search === "?preview") return false;
   try {
     localStorage.setItem("hamster", serialize(g));
     localStorage.setItem("stats1", JSON.stringify(stats));
+    return true;
   } catch {
     /* private mode */
+    return false;
   }
 }
