@@ -10,6 +10,7 @@ export default defineConfig({
       manifest: {
         name: "Hamster Defense",
         short_name: "Hamster Defense",
+        lang: "es",
         start_url: "/",
         scope: "/",
         display: "standalone",
