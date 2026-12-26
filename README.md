@@ -15,3 +15,9 @@ Ejecuta `npm run build` y publica el contenido de `dist` en la raíz de un sitio
 Cada navegador y origen mantiene una partida y estadísticas en almacenamiento local. Iniciar una partida nueva sustituye la actual. El editor de desarrollo está en `/?editor` y su vista previa no escribe en el guardado.
 
 Consulta [CONTENT.md](CONTENT.md) para crear contenido y [AGENTS.md](AGENTS.md) para probar cambios.
+
+## GitHub Pages
+
+El sitio se sirve desde https://hamsterdefense.alon.one/ con base y ámbito de la PWA en `/`. Cada push a `master` ejecuta `.github/workflows/pages.yml`. También se puede lanzar desde Actions → Deploy Hamster Defense to Pages → Run workflow en esa rama. El trabajo de publicación solo recibe los archivos de `dist` después de pasar lint, pruebas y compilación.
+
+En Settings → Pages, mantén GitHub Actions como origen y `hamsterdefense.alon.one` como dominio personalizado. El CNAME del DNS apunta a `jalonsomerchan.github.io`. El archivo public/CNAME se copia al artefacto y no sustituye la configuración de Pages. Activa Enforce HTTPS cuando GitHub lo permita. Tras el despliegue, comprueba la portada, el manifiesto y una recarga sin conexión desde el dominio HTTPS.

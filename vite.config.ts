@@ -2,6 +2,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
+  base: "/",
   plugins: [
     react(),
     VitePWA({
@@ -10,6 +11,7 @@ export default defineConfig({
         name: "Hamster Defense",
         short_name: "Hamster Defense",
         start_url: "/",
+        scope: "/",
         display: "standalone",
         theme_color: "#8dbb38",
         background_color: "#93cd47",
