@@ -1,6 +1,6 @@
 import { game, type Game } from "./engine";
 import { maps } from "./maps";
-export function restore(raw: string | null) {
+export function readSave(raw: string | null) {
   try {
     const s = JSON.parse(raw || "null");
     if (
@@ -14,7 +14,10 @@ export function restore(raw: string | null) {
   } catch {
     /* incompatible save */
   }
-  return game(maps[0]);
+  return null;
+}
+export function restore(raw: string | null) {
+  return readSave(raw) ?? game(maps[0]);
 }
 export function serialize({ board, ...data }: Game) {
   return JSON.stringify({ version: 1, map: board.id, data });

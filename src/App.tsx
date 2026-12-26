@@ -6,6 +6,7 @@ import {
   Settings,
   Pause,
   Play,
+  House,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -38,7 +39,17 @@ import { mount } from "./render";
 import { save } from "./save";
 import { tone } from "./audio";
 import { wave } from "./waves";
-import { s, open, choose, reset, start, sync, subscribe } from "./navigation";
+import {
+  home,
+  resume,
+  s,
+  open,
+  choose,
+  reset,
+  start,
+  sync,
+  subscribe,
+} from "./navigation";
 function Art({ i, size = 30 }: { i: number; size?: number }) {
   if (extraArt[i])
     return (
@@ -90,6 +101,8 @@ function Mini({ b }: { b: Board }) {
   );
 }
 export default function App() {
+  const [loading, setLoading] = useState(true),
+    [failed, setFailed] = useState(false);
   const [, refresh] = useState(0),
     host = useRef<HTMLDivElement>(null),
     row = useRef<HTMLDivElement>(null),
@@ -149,11 +162,17 @@ export default function App() {
       choose,
       update,
       () => !!s.menu,
-    ).then((v) => {
-      if (alive) view.current = v;
-      else v.destroy();
-    });
-    const persist = () => save(s.g, stats),
+    )
+      .then((v) => {
+        if (alive) {
+          view.current = v;
+          setLoading(false);
+        } else v.destroy();
+      })
+      .catch(() => setFailed(true));
+    const persist = () => {
+        if (!s.home) save(s.g, stats);
+      },
       id = setInterval(persist, 1800);
     function hide() {
       if (document.hidden) {
@@ -193,261 +212,345 @@ export default function App() {
     <main className={"f" + b.family} onClick={() => tone(320)}>
       <div className="garden" />
       <div ref={host} className="board" />
-      <header>
-        <button className="location" onClick={atlas}>
-          <Map />
-          <span>
-            <small>
-              {families[b.family]} · {String(b.id).padStart(2, "0")}
-            </small>
-            {b.name}
-          </span>
-          <ChevronRight size={19} />
-        </button>
-        <div className="resources">
-          <strong>
-            <Art i={14} size={36} />
-            {g.seeds}
-          </strong>
-          <strong>
-            <Art i={15} size={36} />
-            {g.food}
-          </strong>
-        </div>
-        <div className="tools">
-          <button
-            onClick={() => {
-              toggle(g);
-              sync();
-            }}
-            aria-label="Velocidad"
-          >
-            <FastForward fill="currentColor" size={19} />
-            {g.speed}x
-          </button>
-          <button aria-label="Pausa" onClick={() => open("pause")}>
-            <Pause fill="currentColor" />
-          </button>
-          <button aria-label="Ajustes" onClick={() => open("settings")}>
-            <Settings />
-          </button>
-        </div>
-      </header>
-      <aside>
-        <button aria-label="Acercar" onClick={() => view.current?.zoom(0.3)}>
-          <Plus />
-        </button>
-        <button aria-label="Alejar" onClick={() => view.current?.zoom(-0.3)}>
-          <Minus />
-        </button>
-      </aside>
-      <footer>
-        {(h || k >= 0) && (
-          <section
-            className={
-              "context panel " + (k >= 0 && cells[k].x > 10 ? "north" : "")
-            }
-          >
-            {h && <Art i={heroFrame(t?.id ?? sel.hero)} size={58} />}
-            <div>
-              <b>
-                {h?.name ?? terrains[b.tiles[k]]}{" "}
-                {t && " · Nv. " + (t.level + 1)}
-              </b>
-              <small>
-                {k >= 0 && terrains[b.tiles[k]] + " · "}
-                {sel.moving >= 0
-                  ? "Elige el destino"
-                  : h
-                    ? h.description +
-                      (h.air ? " Aire y tierra." : "") +
-                      (b.tiles[k] === 5 && h.support
-                        ? " Apoyo +50 %."
-                        : b.tiles[k] === 7
-                          ? " Túnel disponible."
-                          : "")
-                    : buildable(b, k)
-                      ? "Elige un defensor"
-                      : "No se puede construir"}
-              </small>
-              {h && (
+      {!s.home && (
+        <>
+          {" "}
+          <header>
+            <button className="location" onClick={atlas}>
+              <Map />
+              <span>
                 <small>
-                  Alcance {h.range + (b.tiles[k] === 6 ? rules.hill : 0)} ·
-                  Potencia {Math.round(h.power * (1 + (t?.level ?? 0) * 0.5))} ·{" "}
-                  {h.delay} s
+                  {families[b.family]} · {String(b.id).padStart(2, "0")}
                 </small>
-              )}
-            </div>
-            {t ? (
-              sel.moving >= 0 ? (
-                <button
-                  className="green"
-                  disabled={!movable(g, t, k)}
-                  onClick={() => {
-                    relocate(g, t, k);
-                    reset();
-                  }}
-                >
-                  Mover aquí
-                </button>
-              ) : (
-                <>
-                  {t.level < 3 && (
-                    <button
-                      className="green"
-                      disabled={price(t) > g.seeds}
-                      onClick={() => {
-                        upgrade(g, t);
-                        sync();
-                      }}
-                    >
-                      {h.perks[t.level]} <Seed n={price(t)} />
-                    </button>
-                  )}
-                  {canMove && (
-                    <button
-                      aria-label="Mover"
-                      onClick={() => {
-                        sel.moving = t.k;
-                        sync();
-                      }}
-                    >
-                      <Move />
-                    </button>
-                  )}
-                  <button onClick={() => open("sell")}>
-                    Vender <Seed n={refund(t)} />
-                  </button>
-                </>
-              )
-            ) : (
-              h && (
-                <button
-                  className="green"
-                  disabled={!allowed(g, sel.hero, k)}
-                  onClick={() => {
-                    place(g, sel.hero, k);
-                    reset();
-                  }}
-                >
-                  {k < 0
-                    ? "Elige casilla"
-                    : !buildable(b, k)
-                      ? "Bloqueada"
-                      : g.seeds < h.cost
-                        ? "Faltan semillas"
-                        : !allowed(g, sel.hero, k)
-                          ? "Límite alcanzado"
-                          : "Colocar"}{" "}
-                  <Seed n={h.cost} />
-                </button>
-              )
-            )}
-            <button aria-label="Cancelar" onClick={reset}>
-              <X />
+                {b.name}
+              </span>
+              <ChevronRight size={19} />
             </button>
-          </section>
-        )}
-        <div className="dock">
-          <button
-            aria-label="Anteriores"
-            onClick={() =>
-              row.current?.scrollBy({
-                left: -row.current.clientWidth * 0.8,
-                behavior: "smooth",
-              })
-            }
-          >
-            <ChevronLeft />
-          </button>
-          <div className="cards" ref={row}>
-            {heroes.map((a, i) => (
+            <div className="resources">
+              <strong>
+                <Art i={14} size={36} />
+                {g.seeds}
+              </strong>
+              <strong>
+                <Art i={15} size={36} />
+                {g.food}
+              </strong>
+            </div>
+            <div className="tools">
               <button
-                key={a.name}
-                className={"card " + (sel.hero === i ? "chosen" : "")}
-                style={
-                  {
-                    "--tone": [
-                      "#bcea75",
-                      "#ffbc75",
-                      "#9fe8ff",
-                      "#bde3ff",
-                      "#d9afff",
-                      "#ffe66e",
-                      "#ffc591",
-                      "#ff9e7a",
-                    ][i % 8],
-                  } as CSSProperties
-                }
                 onClick={() => {
-                  s.sel = { hero: i, k: t ? -1 : k, moving: -1 };
+                  toggle(g);
                   sync();
                 }}
+                aria-label="Velocidad"
               >
-                <Art i={heroFrame(i)} size={70} />
-                <b>{a.name}</b>
-                <Seed n={a.cost} />
+                <FastForward fill="currentColor" size={19} />
+                {g.speed}x
               </button>
-            ))}
-          </div>
-          <button
-            aria-label="Siguientes"
-            onClick={() =>
-              row.current?.scrollBy({
-                left: row.current.clientWidth * 0.8,
-                behavior: "smooth",
-              })
-            }
-          >
-            <ChevronRight />
-          </button>
-        </div>
-        <div className="wave panel">
-          <button onClick={() => open("waves")}>
-            <Flag fill="#ff9940" size={21} /> Oleada {g.round}/{total}
-            <ChevronRight size={18} />
-          </button>
-          <button
-            className="green"
-            disabled={active}
-            onClick={() => {
-              g.running = true;
-              reset();
-            }}
-          >
-            {active ? (
-              <>
-                {Math.round(
-                  ((g.spawned - g.enemies.length) / g.queue.length) * 100,
-                )
-                  .toString()
-                  .replace(/^-.*/, "0")}{" "}
-                %
-              </>
+              <button aria-label="Pausa" onClick={() => open("pause")}>
+                <Pause fill="currentColor" />
+              </button>
+              <button aria-label="Ajustes" onClick={() => open("settings")}>
+                <Settings />
+              </button>
+            </div>
+          </header>
+          <aside>
+            <button
+              aria-label="Acercar"
+              onClick={() => view.current?.zoom(0.3)}
+            >
+              <Plus />
+            </button>
+            <button
+              aria-label="Alejar"
+              onClick={() => view.current?.zoom(-0.3)}
+            >
+              <Minus />
+            </button>
+          </aside>
+          <footer>
+            {(h || k >= 0) && (
+              <section
+                className={
+                  "context panel " + (k >= 0 && cells[k].x > 10 ? "north" : "")
+                }
+              >
+                {h && <Art i={heroFrame(t?.id ?? sel.hero)} size={58} />}
+                <div>
+                  <b>
+                    {h?.name ?? terrains[b.tiles[k]]}{" "}
+                    {t && " · Nv. " + (t.level + 1)}
+                  </b>
+                  <small>
+                    {k >= 0 && terrains[b.tiles[k]] + " · "}
+                    {sel.moving >= 0
+                      ? "Elige el destino"
+                      : h
+                        ? h.description +
+                          (h.air ? " Aire y tierra." : "") +
+                          (b.tiles[k] === 5 && h.support
+                            ? " Apoyo +50 %."
+                            : b.tiles[k] === 7
+                              ? " Túnel disponible."
+                              : "")
+                        : buildable(b, k)
+                          ? "Elige un defensor"
+                          : "No se puede construir"}
+                  </small>
+                  {h && (
+                    <small>
+                      Alcance {h.range + (b.tiles[k] === 6 ? rules.hill : 0)} ·
+                      Potencia{" "}
+                      {Math.round(h.power * (1 + (t?.level ?? 0) * 0.5))} ·{" "}
+                      {h.delay} s
+                    </small>
+                  )}
+                </div>
+                {t ? (
+                  sel.moving >= 0 ? (
+                    <button
+                      className="green"
+                      disabled={!movable(g, t, k)}
+                      onClick={() => {
+                        relocate(g, t, k);
+                        reset();
+                      }}
+                    >
+                      Mover aquí
+                    </button>
+                  ) : (
+                    <>
+                      {t.level < 3 && (
+                        <button
+                          className="green"
+                          disabled={price(t) > g.seeds}
+                          onClick={() => {
+                            upgrade(g, t);
+                            sync();
+                          }}
+                        >
+                          {h.perks[t.level]} <Seed n={price(t)} />
+                        </button>
+                      )}
+                      {canMove && (
+                        <button
+                          aria-label="Mover"
+                          onClick={() => {
+                            sel.moving = t.k;
+                            sync();
+                          }}
+                        >
+                          <Move />
+                        </button>
+                      )}
+                      <button onClick={() => open("sell")}>
+                        Vender <Seed n={refund(t)} />
+                      </button>
+                    </>
+                  )
+                ) : (
+                  h && (
+                    <button
+                      className="green"
+                      disabled={!allowed(g, sel.hero, k)}
+                      onClick={() => {
+                        place(g, sel.hero, k);
+                        reset();
+                      }}
+                    >
+                      {k < 0
+                        ? "Elige casilla"
+                        : !buildable(b, k)
+                          ? "Bloqueada"
+                          : g.seeds < h.cost
+                            ? "Faltan semillas"
+                            : !allowed(g, sel.hero, k)
+                              ? "Límite alcanzado"
+                              : "Colocar"}{" "}
+                      <Seed n={h.cost} />
+                    </button>
+                  )
+                )}
+                <button aria-label="Cancelar" onClick={reset}>
+                  <X />
+                </button>
+              </section>
+            )}
+            <div className="dock">
+              <button
+                aria-label="Anteriores"
+                onClick={() =>
+                  row.current?.scrollBy({
+                    left: -row.current.clientWidth * 0.8,
+                    behavior: "smooth",
+                  })
+                }
+              >
+                <ChevronLeft />
+              </button>
+              <div className="cards" ref={row}>
+                {heroes.map((a, i) => (
+                  <button
+                    key={a.name}
+                    className={"card " + (sel.hero === i ? "chosen" : "")}
+                    style={
+                      {
+                        "--tone": [
+                          "#bcea75",
+                          "#ffbc75",
+                          "#9fe8ff",
+                          "#bde3ff",
+                          "#d9afff",
+                          "#ffe66e",
+                          "#ffc591",
+                          "#ff9e7a",
+                        ][i % 8],
+                      } as CSSProperties
+                    }
+                    onClick={() => {
+                      s.sel = { hero: i, k: t ? -1 : k, moving: -1 };
+                      sync();
+                    }}
+                  >
+                    <Art i={heroFrame(i)} size={70} />
+                    <b>{a.name}</b>
+                    <Seed n={a.cost} />
+                  </button>
+                ))}
+              </div>
+              <button
+                aria-label="Siguientes"
+                onClick={() =>
+                  row.current?.scrollBy({
+                    left: row.current.clientWidth * 0.8,
+                    behavior: "smooth",
+                  })
+                }
+              >
+                <ChevronRight />
+              </button>
+            </div>
+            <div className="wave panel">
+              <button onClick={() => open("waves")}>
+                <Flag fill="#ff9940" size={21} /> Oleada {g.round}/{total}
+                <ChevronRight size={18} />
+              </button>
+              <button
+                className="green"
+                disabled={active}
+                onClick={() => {
+                  g.running = true;
+                  reset();
+                }}
+              >
+                {active ? (
+                  <>
+                    {Math.round(
+                      ((g.spawned - g.enemies.length) / g.queue.length) * 100,
+                    )
+                      .toString()
+                      .replace(/^-.*/, "0")}{" "}
+                    %
+                  </>
+                ) : (
+                  <>
+                    <Play fill="white" />
+                    Iniciar
+                  </>
+                )}
+              </button>
+            </div>
+          </footer>
+        </>
+      )}
+      {s.home && (
+        <section
+          className="welcome"
+          aria-label="Hamster Defense"
+          inert={menu !== "home"}
+        >
+          <div className="welcomeActions">
+            {failed ? (
+              <button onClick={() => location.reload()}>
+                Error al cargar · Reintentar
+              </button>
+            ) : loading ? (
+              <div className="panel loader" role="status">
+                Cargando el jardín…
+                <progress />
+              </div>
             ) : (
               <>
-                <Play fill="white" />
-                Iniciar
+                {s.resumable && (
+                  <button className="green" onClick={resume}>
+                    <Play fill="white" />
+                    <span>
+                      Continuar partida
+                      <small>
+                        {b.name} · Oleada {g.round}
+                      </small>
+                    </span>
+                  </button>
+                )}
+                <button
+                  className={s.resumable ? "" : "green"}
+                  onClick={() => {
+                    setMap(maps[0]);
+                    setDiff(1);
+                    setMode(0);
+                    open("new");
+                  }}
+                >
+                  {s.resumable ? <Plus /> : <Play fill="white" />}Nueva partida
+                </button>
+                <button onClick={atlas}>
+                  <Map />
+                  Elegir mapa
+                </button>
+                <button onClick={() => open("guide")}>
+                  <Flag />
+                  Cómo jugar
+                </button>
               </>
             )}
-          </button>
-        </div>
-      </footer>
-      {menu && (
+          </div>
+        </section>
+      )}
+      {menu && menu !== "home" && (
         <div className="veil">
           <section className={"dialog panel " + menu}>
             {menu !== "end" && (
               <button
                 className="close"
                 aria-label="Cerrar"
-                onClick={() => open(g.end ? "end" : "")}
+                onClick={() => open(s.home ? "home" : g.end ? "end" : "")}
               >
                 <X />
               </button>
             )}
-            {menu === "maps" ? (
+            {menu === "replace" ? (
               <>
-                <h2>Elige tu aventura</h2>
+                <h2>¿Sustituir la partida?</h2>
+                <p>
+                  Perderás el progreso en {b.name}, oleada {g.round}.
+                  Conservarás tus estrellas y récords.
+                </p>
+                <button onClick={() => open(s.home ? "home" : "")}>
+                  Cancelar
+                </button>
+                <button
+                  className="green"
+                  onClick={() => start(map, diff, mode)}
+                >
+                  Empezar en {map.name}
+                </button>
+              </>
+            ) : menu === "maps" || menu === "new" ? (
+              <>
+                <h2>
+                  {menu === "maps" ? "Elige tu aventura" : "Nueva partida"}
+                </h2>
                 <nav>
                   {modes.map((a, i) => (
                     <button
@@ -459,29 +562,36 @@ export default function App() {
                     </button>
                   ))}
                 </nav>
-                <div className="list">
-                  {maps.map((a) => (
-                    <button
-                      key={a.id}
-                      disabled={mode === 1 && !unlocked(a)}
-                      className={map === a ? "selected" : ""}
-                      onClick={() => {
-                        setMap(a);
-                        setDiff(a.recommended);
-                      }}
-                    >
-                      <Mini b={a} />
-                      {a.id}. {a.name}
-                      {!!stats[a.id]?.stars && (
-                        <span>
-                          <Star fill="gold" size={16} />
-                          {stats[a.id].stars}
-                        </span>
-                      )}
-                      {mode === 1 && !unlocked(a) && <Lock size={16} />}
-                    </button>
-                  ))}
-                </div>
+                {menu === "new" ? (
+                  <button className="firstMap" onClick={() => open("maps")}>
+                    <Mini b={map} />
+                    Cambiar mapa
+                  </button>
+                ) : (
+                  <div className="list">
+                    {maps.map((a) => (
+                      <button
+                        key={a.id}
+                        disabled={mode === 1 && !unlocked(a)}
+                        className={map === a ? "selected" : ""}
+                        onClick={() => {
+                          setMap(a);
+                          setDiff(a.recommended);
+                        }}
+                      >
+                        <Mini b={a} />
+                        {a.id}. {a.name}
+                        {!!stats[a.id]?.stars && (
+                          <span>
+                            <Star fill="gold" size={16} />
+                            {stats[a.id].stars}
+                          </span>
+                        )}
+                        {mode === 1 && !unlocked(a) && <Lock size={16} />}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <b>
                   {map.name} · {families[map.family]}
                 </b>
@@ -504,7 +614,11 @@ export default function App() {
                 <button
                   className="green"
                   disabled={mode === 1 && !unlocked(map)}
-                  onClick={() => start(map, diff, mode)}
+                  onClick={() =>
+                    s.resumable && !g.end
+                      ? open("replace")
+                      : start(map, diff, mode)
+                  }
                 >
                   Empezar nueva partida
                 </button>
@@ -558,6 +672,7 @@ export default function App() {
                   Reintentar
                 </button>
                 <button onClick={atlas}>Ver mapas</button>
+                <button onClick={home}>Inicio</button>
               </>
             ) : menu === "guide" ? (
               <>
@@ -590,7 +705,9 @@ export default function App() {
                   Conserva toda la comida para ganar tres estrellas. Completar
                   un mapa desbloquea el siguiente en partida libre.
                 </p>
-                <button onClick={() => open("settings")}>Volver</button>
+                <button onClick={() => open(s.home ? "home" : "settings")}>
+                  Volver
+                </button>
               </>
             ) : menu === "waves" ? (
               <>
@@ -644,6 +761,10 @@ export default function App() {
                   <Map /> Cambiar mapa o modo
                 </button>
                 <button onClick={() => open("guide")}>Cómo jugar</button>
+                <button onClick={home}>
+                  <House />
+                  Guardar y volver al inicio
+                </button>
                 <button onClick={() => open("restart")}>
                   <RotateCcw /> Reiniciar
                 </button>

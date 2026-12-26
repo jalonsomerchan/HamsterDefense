@@ -565,3 +565,88 @@ nav {
     max-width: 96vw;
   }
 }
+.welcome {
+  position: absolute;
+  inset: 0;
+  background: #93cd47 url(/welcome.webp) center top / 100% 100% no-repeat;
+  display: grid;
+  place-items: center;
+  padding: 46dvh 0 var(--bottom);
+}
+.welcomeActions {
+  display: grid;
+  gap: clamp(10px, 1.9dvh, 20px);
+  width: min(35vw, 410px);
+}
+.welcomeActions button {
+  font-size: clamp(19px, 3.2dvh, 32px);
+  min-height: clamp(48px, 8dvh, 85px);
+  border-radius: 24px;
+  gap: 13px;
+  padding: 7px 12px 10px;
+}
+.welcomeActions .green {
+  font-size: clamp(21px, 3.65dvh, 36px);
+  min-height: clamp(60px, 10dvh, 110px);
+  border-color: #52310f;
+}
+.welcomeActions small {
+  color: #244906;
+  text-shadow: 0 1px #e4ff91;
+  font-size: clamp(13px, 1.95dvh, 19px);
+}
+.welcomeActions svg {
+  width: 1.04em;
+  height: 1.04em;
+}
+.loader {
+  padding: 18px;
+  text-align: center;
+  font-size: 22px;
+}
+.loader progress {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  accent-color: #69bb15;
+}
+.firstMap {
+  flex-direction: column;
+  width: 68%;
+}
+@media (orientation: portrait) {
+  .welcome {
+    background-image: url(/portrait.webp);
+    padding-top: 51dvh;
+  }
+  .welcomeActions {
+    width: min(82vw, 425px);
+    gap: 1.6dvh;
+  }
+  .welcomeActions button {
+    min-height: 7.6dvh;
+    font-size: clamp(18px, 2.9dvh, 30px);
+  }
+  .welcomeActions .green {
+    min-height: 9dvh;
+    font-size: clamp(20px, 3.1dvh, 32px);
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .welcomeActions {
+    width: 36vw;
+    gap: 2dvh;
+  }
+  .welcomeActions button,
+  .welcomeActions .green {
+    border-radius: 14px;
+    min-height: 9dvh;
+    padding: 1px 5px 4px;
+    font-size: clamp(15px, 4dvh, 20px);
+    border-width: 2px;
+    gap: 6px;
+  }
+  .welcomeActions small {
+    font-size: 11px;
+  }
+}

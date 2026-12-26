@@ -1,7 +1,7 @@
 import type { Selection } from "./render";
-import { save, restore, type Stats } from "./save";
+import { save, readSave, type Stats } from "./save";
 import { game } from "./engine";
-import type { Board } from "./maps";
+import { maps, type Board } from "./maps";
 const empty = (): Selection => ({ hero: -1, k: -1, moving: -1 });
 function readStats(): Stats {
   try {
@@ -11,14 +11,17 @@ function readStats(): Stats {
   }
 }
 function initial() {
-  const g =
-    import.meta.env.DEV && location.search === "?preview"
-      ? game(JSON.parse(sessionStorage.preview))
-      : restore(localStorage.hamster);
+  const preview = import.meta.env.DEV && location.search === "?preview";
+  const saved = readSave(localStorage.hamster);
+  const g = preview
+    ? game(JSON.parse(sessionStorage.preview))
+    : (saved ?? game(maps[0]));
   return {
     g,
+    home: !preview,
+    resumable: !!saved,
     sel: empty(),
-    menu: g.running ? "pause" : "",
+    menu: preview ? "" : "home",
     stats: readStats(),
     done: false,
   };
@@ -61,9 +64,24 @@ export function choose(k: number) {
   sync();
 }
 export function start(board: Board, d: number, m: number) {
+  s.home = false;
+  s.resumable = true;
   s.g = game(board, d, m);
   s.done = false;
   reset();
   open();
   save(s.g, s.stats);
+}
+
+export function home() {
+  s.resumable = !s.g.end;
+  s.home = true;
+  s.sel = empty();
+  save(s.g, s.stats);
+  open("home");
+}
+export function resume() {
+  if (!s.resumable) return;
+  s.home = false;
+  open();
 }

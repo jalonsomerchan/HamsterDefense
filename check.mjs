@@ -24,6 +24,11 @@ for (const [width, height] of [
   await page.screenshot({ path: "/tmp/p" + width + ".png" });
   const tap = async (l) => (width < 1000 ? l.tap() : l.click());
   const by = (t) => page.getByRole("button", { name: t }).first();
+  assert.equal(await by(/Continuar partida/).count(), 0);
+  await tap(by("Elegir mapa"));
+  await tap(by("Cerrar"));
+  await tap(by("Nueva partida"));
+  await tap(by("Empezar nueva partida"));
   await tap(by(/Semillero/));
   const r = await page.locator(".board").boundingBox(),
     v = r.width / r.height < 0.94;
@@ -45,17 +50,27 @@ for (const [width, height] of [
   await tap(by("Pausa"));
   await tap(by("Continuar"));
   await page.reload();
-  await tap(by("Continuar"));
+  await by("Continuar partida").waitFor();
+  await page.screenshot({ path: "/tmp/home" + width + ".png" });
+  await tap(by("Nueva partida"));
+  await tap(by("Empezar nueva partida"));
+  await tap(by("Cancelar"));
+  await tap(by("Continuar partida"));
   assert.match(await page.locator(".resources").innerText(), /4\d\d/);
   await tap(by(/primer sendero/i));
   await page.screenshot({ path: "/tmp/list" + width + ".png" });
   await tap(by(/2. Huerto/));
   await tap(by(/Empezar nueva/));
+  await tap(by(/Empezar en Huerto/));
+  await tap(by("Pausa"));
+  await tap(by("Guardar y volver al inicio"));
+  await tap(by("Continuar partida"));
   if (process.env.OFFLINE) {
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     await page.context().setOffline(true);
     await page.reload();
     await page.waitForSelector(".board canvas");
+    await tap(by("Continuar partida"));
     assert.match(await page.locator(".location").innerText(), /Huerto/);
   }
   await page.close();
