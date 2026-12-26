@@ -29,12 +29,14 @@ export function serialize({ board, ...data }: Game) {
   return JSON.stringify({ version: 2, map: board.id, data });
 }
 export function save(g: Game, stats: Stats) {
-  if (import.meta.env.DEV && location.search === "?preview") return;
+  if (import.meta.env.DEV && location.search === "?preview") return false;
   record(g, stats);
   try {
     localStorage.setItem("hamster", serialize(g));
     localStorage.setItem("stats1", JSON.stringify(stats));
+    return true;
   } catch {
     /* private mode */
+    return false;
   }
 }

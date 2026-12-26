@@ -7,6 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      injectRegister: false,
       manifest: {
         name: "Hamster Defense",
         short_name: "Hamster Defense",
@@ -22,7 +23,7 @@ export default defineConfig({
           sizes: w + "x" + w,
         })),
       },
-      workbox: { globPatterns: ["**/*.{js,css,html,webp,woff2,png}"] },
+      workbox: { cleanupOutdatedCaches: true, skipWaiting: true, clientsClaim: true, globPatterns: ["**/*.{js,css,html,webp,woff2,png}"] },
     }),
   ],
 });
