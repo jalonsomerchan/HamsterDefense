@@ -1,0 +1,10 @@
+import { createRoot } from "react-dom/client";
+import "@fontsource/fredoka/latin-600.css";
+import "./index.css";
+import App from "./App";
+const root = createRoot(document.getElementById("root")!);
+if (import.meta.env.DEV && location.search === "?editor")
+  void import("./Editor").then(({ default: Editor }) =>
+    root.render(<Editor />),
+  );
+else root.render(<App />);
