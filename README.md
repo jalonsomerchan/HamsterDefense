@@ -4,7 +4,13 @@ Defensa de despensas para navegador con React, TypeScript, Vite y PixiJS. Interf
 
 ## Jugar
 
-Ejecuta `npm ci` y `npm run dev` con Node 24. Abre la dirección que imprima Vite. El botón del mapa permite empezar en cualquiera de los 30 escenarios de campaña y elegir la dificultad. La partida inicial usa Normal. La partida libre se desbloquea al progresar y la supervivencia continúa indefinidamente.
+Ejecuta `npm ci` y `npm run dev` con Node 24. Abre la dirección que imprima Vite. Elige la dificultad y el modo en Nueva partida o Elegir mapa.
+
+- **Campaña**. Empiezas en El primer sendero. Supera 10 oleadas en Jardín, 12 en Bosque, 14 en Desierto, 16 en Nieve y 18 en Fantasía para conseguir estrellas y abrir el siguiente mapa. Puedes avanzar o seguir sin límite conservando tus defensores y semillas. Perder después de la meta conserva lo conseguido.
+- **Estilo libre**. Juega cualquier mapa desbloqueado. Tras pulsar Iniciar, las oleadas se encadenan sin pausa por defecto.
+- **Supervivencia**. También es infinita y permite preparar cada oleada manualmente por defecto.
+
+Semillero y Cacahuetero están disponibles al empezar. Las oleadas superadas en todos los modos se suman para desbloquear al resto. Los candados muestran las oleadas que faltan.
 
 Elige una tarjeta y toca un hexágono. Confirma la compra con Colocar. Consulta la oleada con la bandera, coloca defensores compatibles con las polillas y pulsa Iniciar. Toca un defensor para ver sus evoluciones. Amplía con dos dedos, la rueda o los botones laterales y arrastra el mapa ampliado. En Ajustes encontrarás Cómo jugar.
 

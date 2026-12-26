@@ -26,9 +26,13 @@ for (const [width, height] of [
   const by = (t) => page.getByRole("button", { name: t }).first();
   assert.equal(await by(/Continuar partida/).count(), 0);
   await tap(by("Elegir mapa"));
+  assert.ok(await by(/2. Huerto/).isDisabled());
+  await tap(by("Estilo libre"));
+  assert.ok(await by(/2. Huerto/).isDisabled());
   await tap(by("Cerrar"));
   await tap(by("Nueva partida"));
   await tap(by("Empezar nueva partida"));
+  assert.ok(await by(/Burbuja/).isDisabled());
   await tap(by(/Semillero/));
   const r = await page.locator(".board").boundingBox(),
     v = r.width / r.height < 0.94;
@@ -57,11 +61,37 @@ for (const [width, height] of [
   await tap(by("Cancelar"));
   await tap(by("Continuar partida"));
   assert.match(await page.locator(".resources").innerText(), /4\d\d/);
+  // Restore a save just before the final tick of the campaign objective.
+  await tap(by("Pausa"));
+  await tap(by("Guardar y volver al inicio"));
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.hamster);
+    Object.assign(save.data, {
+      round: 10,
+      experience: 9,
+      queue: [],
+      spawned: 0,
+      enemies: [],
+      running: true,
+      auto: true,
+    });
+    localStorage.hamster = JSON.stringify(save);
+  });
+  await page.reload();
+  await tap(by("Continuar partida"));
+  await by("Seguir sin fin").waitFor();
+  await page.reload();
+  await tap(by("Continuar partida"));
+  await tap(by("Seguir sin fin"));
+  assert.ok(await by(/Burbuja/).isEnabled());
+  assert.match(await page.locator(".wave").innerText(), /11\/∞/);
   await tap(by(/primer sendero/i));
+  await tap(by("Estilo libre"));
   await page.screenshot({ path: "/tmp/list" + width + ".png" });
   await tap(by(/2. Huerto/));
   await tap(by(/Empezar nueva/));
   await tap(by(/Empezar en Huerto/));
+  assert.match(await page.locator(".wave").innerText(), /1\/∞/);
   await tap(by("Pausa"));
   await tap(by("Guardar y volver al inicio"));
   await tap(by("Continuar partida"));

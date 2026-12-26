@@ -10,7 +10,7 @@ Prueba el mapa y exporta el JSON. Cambia id al siguiente entero consecutivo, nam
 - tiles contiene 120 valores. En orden desde 0 son césped, camino, arena, roca, agua, flores, colina y madriguera. Los índices 1, 3 y 4 bloquean la construcción.
 - paths contiene listas de índices vecinos ordenadas, una por ruta. validate rechaza tramos desconectados, caminos huérfanos y rutas con menos de cuatro posiciones útiles.
 - family va de 0 a 4 en orden Jardín, Bosque, Desierto, Nieve y Fantasía. recommended va de 0 a 3. ice enumera los índices de camino rápidos. jumpStride indica el salto entre nodos para saltamontes, conservando el destino.
-- waves fija la duración de campaña. interval es el intervalo base de aparición en segundos. groups permite sustituir oleadas concretas. Por ejemplo, `"groups": {"1":[0,0,1,0],"5":[4,4,10]}` cierra la quinta con la Reina Hormiga. Las demás usan src/waves.ts. El reparto de rutas es cíclico.
+- waves fija el objetivo de campaña. Todos los modos continúan indefinidamente. interval es el intervalo base de aparición en segundos. groups permite sustituir oleadas concretas. Por ejemplo, `"groups": {"1":[0,0,1,0],"5":[4,4,10]}` cierra la quinta con la Reina Hormiga. Las demás usan src/waves.ts. El reparto de rutas es cíclico.
 
 ## Defensores y gráficos
 
@@ -26,4 +26,10 @@ Añade enemigos al final de enemies con bug. Los argumentos son nombre, resisten
 
 ## Equilibrio
 
-Ajusta rules en src/catalog.ts para semillas, reservas, devolución y dificultad. Alterna grupos rápidos, protegidos y aéreos. Deja tiempo para obtener cobertura aérea antes de introducir polillas. Comprueba la primera compra y las zonas en que convergen las rutas. Ejecuta npm test tras cada cambio. La simulación de campaña usa Rey, Semilleros y Magos en Normal. Una victoria de esa formación comprueba que existe una solución y deja pendiente comparar otras estrategias y dificultades con jugadores.
+Ajusta rules en src/catalog.ts para semillas, reservas, devolución y dificultad. Alterna grupos rápidos, protegidos y aéreos. Deja tiempo para obtener cobertura aérea antes de introducir polillas. Comprueba la primera compra y las zonas en que convergen las rutas. Ejecuta npm test tras cada cambio. La simulación de campaña usa solo los defensores disponibles en cada etapa de Normal. Una victoria de esa formación comprueba que existe una solución y deja pendiente comparar otras estrategias y dificultades con jugadores.
+
+## Progresión
+
+En src/progression.ts, thresholds usa el ID de cada defensor como índice. El valor indica el mínimo de oleadas acumuladas necesarias para contratarlo. Al añadir un defensor, añade su umbral y comprueba la cobertura de vuelo antes de la primera polilla. La campaña otorga estrellas y habilita el siguiente mapa al superar waves. Los otros modos suman oleadas para los defensores.
+
+El guardado v2 conserva los contadores de oleadas y bajas ya contabilizadas de cada partida. Los datos antiguos carecen del total histórico de oleadas. La migración estima el progreso previo a partir del mejor récord de cada mapa y conserva las estrellas y las torres existentes.
