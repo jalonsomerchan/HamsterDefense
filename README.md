@@ -33,3 +33,7 @@ En Settings → Pages, mantén GitHub Actions como origen y `hamsterdefense.alon
 La PWA busca versiones nuevas al abrir, recuperar el foco o la conexión y cada minuto en primer plano, sin reutilizar la caché HTTP del service worker. Instala el nuevo conjunto de recursos y lo aplica al volver al inicio; no interrumpe una carrera ni una oleada. Conserva el guardado existente, estadísticas y juego sin conexión.
 
 Después de compilar, ejecuta `node pwa-update.mjs` con Chromium de Playwright instalado para reproducir dos despliegues con la caché HTTP de diez minutos, la actualización diferida y la recarga sin conexión. Si compilaste con PAGES_BASE_PATH, usa ese mismo valor para la prueba.
+
+### Analítica anónima
+
+AlonApi registra una apertura por documento, partidas nuevas (no reanudaciones), oleadas y objetivos completados, defensores colocados y fin de partida por pérdida. No se registran disparos, enemigos individuales ni acciones automáticas por fotograma. Solo se guardan estadísticas agregadas por navegador y tipo de dispositivo, sin IP ni User-Agent completo para analítica, cookies o identificadores; DNT/GPC se respeta. Los envíos no afectan a la partida ni a la PWA.

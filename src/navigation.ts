@@ -1,4 +1,5 @@
 import { completed, unlocked } from "./progression";
+import { track } from "./analytics";
 import type { Selection } from "./render";
 import { save, readSave, type Stats } from "./save";
 import { game } from "./engine";
@@ -74,6 +75,8 @@ export function start(board: Board, d: number, m: number) {
   s.home = false;
   s.resumable = true;
   s.g = game(board, d, m, completed(s.stats));
+  track("game_start");
+  track(m === 0 ? "mode_normal" : "mode_endless");
   s.done = false;
   reset();
   open();

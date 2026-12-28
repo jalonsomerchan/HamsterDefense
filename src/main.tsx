@@ -3,6 +3,8 @@ import "@fontsource/fredoka/latin-600.css";
 import "./index.css";
 import App from "./App";
 import { registerPwa } from "./pwa";
+import { track } from "./analytics";
+track("page_view");
 registerPwa();
 const root = createRoot(document.getElementById("root")!);
 if (import.meta.env.DEV && location.search === "?editor")

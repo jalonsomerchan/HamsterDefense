@@ -1,4 +1,5 @@
 import { available, thresholds, unlocked } from "./progression";
+import { track, analyticsPrivacy } from "./analytics";
 import { keepPlaying } from "./engine";
 import { extraArt, heroFrame } from "./art";
 import type { Game } from "./engine";
@@ -122,14 +123,28 @@ export default function App() {
       stamp = "",
       lastKills = 0,
       observed = s.g,
-      previous = s.g.experience;
+      previous = s.g.experience,
+      previousRound = s.g.round,
+      previousEnd = s.g.end,
+      previousMilestone = s.g.milestone;
     function update() {
       const g = s.g;
       if (observed !== g) {
         observed = g;
         previous = g.experience;
+        previousRound = g.round;
+        previousEnd = g.end;
+        previousMilestone = g.milestone;
         lastKills = 0;
         setReward(-1);
+      }
+      if (!s.home) {
+        if (g.round > previousRound) track("round_complete");
+        if (g.milestone && !previousMilestone) track("level_complete", {outcome: "win"});
+        if (g.end && !previousEnd) track("game_end", {outcome: "loss",score: g.kills});
+        previousRound = g.round;
+        previousEnd = g.end;
+        previousMilestone = g.milestone;
       }
       if (!s.home && g.experience !== previous) {
         previous = g.experience;
@@ -380,7 +395,7 @@ export default function App() {
                       className="green"
                       disabled={!allowed(g, sel.hero, k)}
                       onClick={() => {
-                        place(g, sel.hero, k);
+                        if (place(g, sel.hero, k)) track("building_built");
                         reset();
                       }}
                     >
@@ -825,6 +840,7 @@ export default function App() {
             ) : (
               <>
                 <h2>{menu === "pause" ? "En pausa" : "Ajustes"}</h2>
+                <small>{analyticsPrivacy}</small>
                 {pwaUpdate && <p role="status">Actualización lista · se aplicará al volver al inicio</p>}
                 <b>
                   {b.name} · {modes[g.mode]} · {difficulties[g.difficulty]}
